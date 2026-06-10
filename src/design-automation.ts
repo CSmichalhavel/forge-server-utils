@@ -341,13 +341,7 @@ export class DesignAutomationClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async createAppBundle(id: string, engine: string, settings?: { [key: string]: any }, description?: string): Promise<IAppBundleUploadParams> {
-        const config: ICreateAppBundleConfig = { id, engine };
-        if (settings) {
-            config.settings = settings;
-        }
-        if (description) {
-            config.description = description;
-        }
+        const config: ICreateAppBundleConfig = { id, ...this._buildAppBundleConfig(engine, settings, description) };
         return this.post('appbundles', config, {}, CodeScopes);
     }
 
@@ -365,14 +359,19 @@ export class DesignAutomationClient extends ForgeClient {
      */
     async updateAppBundle(id: string, engine: string, settings?: { [key: string]: any }, description?: string): Promise<IAppBundleUploadParams> {
         // TODO: tests
-        const config: IUpdateAppBundleConfig = { engine };
+        const config: IUpdateAppBundleConfig = this._buildAppBundleConfig(engine, settings, description);
+        return this.post(`appbundles/${id}/versions`, config, {}, CodeScopes);
+    }
+
+    private _buildAppBundleConfig(engine: string, settings?: { [key: string]: any }, description?: string): IAppBundleCommon {
+        const config: IAppBundleCommon = { engine };
         if (settings) {
             config.settings = settings;
         }
         if (description) {
             config.description = description;
         }
-        return this.post(`appbundles/${id}/versions`, config, {}, CodeScopes);
+        return config;
     }
 
     /**
@@ -600,23 +599,7 @@ export class DesignAutomationClient extends ForgeClient {
         if (!this.auth) {
             throw new Error('Cannot create activity without client ID.');
         }
-        const config: ICreateActivityConfig = {
-            id,
-            engine,
-            commandLine: Array.isArray(commands) ? commands : [commands]
-        };
-        if (appBundleIDs) {
-            config.appbundles = Array.isArray(appBundleIDs) ? appBundleIDs : [appBundleIDs];
-        }
-        if (parameters) {
-            config.parameters = parameters;
-        }
-        if (settings) {
-            config.settings = settings;
-        }
-        if (description) {
-            config.description = description;
-        }
+        const config: ICreateActivityConfig = { id, ...this._buildActivityConfig(engine, commands, appBundleIDs, parameters, settings, description) };
         return this.post('activities', config, {}, CodeScopes);
     }
 
@@ -639,7 +622,13 @@ export class DesignAutomationClient extends ForgeClient {
         if (!this.auth) {
             throw new Error('Cannot create activity without client ID.');
         }
-        const config: IUpdateActivityConfig = {
+        const config: IUpdateActivityConfig = this._buildActivityConfig(engine, commands, appBundleIDs, parameters, settings, description);
+        return this.post(`activities/${id}/versions`, config, {}, CodeScopes);
+    }
+
+    private _buildActivityConfig(engine: string, commands: string | string[], appBundleIDs?: string | string[],
+        parameters?: { [key: string]: IActivityParam }, settings?: any, description?: string): IActivityCommon {
+        const config: IActivityCommon = {
             engine,
             commandLine: Array.isArray(commands) ? commands : [commands]
         };
@@ -655,7 +644,7 @@ export class DesignAutomationClient extends ForgeClient {
         if (description) {
             config.description = description;
         }
-        return this.post(`activities/${id}/versions`, config, {}, CodeScopes);
+        return config;
     }
 
     /**

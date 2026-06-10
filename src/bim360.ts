@@ -329,6 +329,41 @@ export class BIM360Client extends ForgeClient {
         super('', auth, host, region);
     }
 
+    // Flattens a JSON:API resource into a plain object with attributes + extra top-level fields
+    private _flattenResource(result: any, extraFields: string[] = ['id']): any {
+        const extras: any = {};
+        for (const field of extraFields) {
+            if (result[field] !== undefined) {
+                extras[field] = result[field];
+            }
+        }
+        return Object.assign(result.attributes, extras);
+    }
+
+    // Collects all pages using response.links.next pagination (JSON:API style)
+    private async _collectLinkedPages(endpoint: string, headers: { [name: string]: string }, scopes: string[]): Promise<any[]> {
+        let response = await this.get(endpoint, headers, scopes);
+        let results = response.data;
+        while (response.links && response.links.next) {
+            response = await this.get(response.links.next, headers, scopes);
+            results = results.concat(response.data);
+        }
+        return results;
+    }
+
+    // Collects all pages using offset-based pagination (BIM360 Issues/Locations style)
+    private async _collectOffsetPages(endpoint: string, headers: { [name: string]: string }, scopes: string[], responseKey: string = 'results'): Promise<any[]> {
+        let response = await this.get(endpoint, headers, scopes);
+        let results = response[responseKey];
+        while (response.pagination && response.pagination.offset + response.pagination.limit < response.pagination.totalResults) {
+            const nextOffset = response.pagination.offset + response.pagination.limit;
+            const separator = endpoint.indexOf('?') === -1 ? '?' : '&';
+            response = await this.get(`${endpoint}${separator}offset=${nextOffset}`, headers, scopes);
+            results = results.concat(response[responseKey]);
+        }
+        return results;
+    }
+
     // #region Hubs
 
     /**
@@ -339,13 +374,8 @@ export class BIM360Client extends ForgeClient {
      */
     async listHubs(): Promise<IHub[]> {
         const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`project/v1/hubs`, headers, ReadTokenScopes);
-        let results = response.data;
-        while (response.links && response.links.next) {
-            response = await this.get(response.links.next, headers, ReadTokenScopes);
-            results = results.concat(response.data);
-        }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(`project/v1/hubs`, headers, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -358,7 +388,7 @@ export class BIM360Client extends ForgeClient {
     async getHubDetails(hubId: string): Promise<IHub> {
         const headers = { 'Content-Type': 'application/vnd.api+json' };
         const response = await this.get(`project/v1/hubs/${encodeURIComponent(hubId)}`, headers, ReadTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id })
+        return this._flattenResource(response.data);
     }
 
     // #endregion
@@ -374,13 +404,8 @@ export class BIM360Client extends ForgeClient {
      */
     async listProjects(hubId: string): Promise<IProject[]> {
         const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`project/v1/hubs/${encodeURIComponent(hubId)}/projects`, headers, ReadTokenScopes);
-        let results = response.data;
-        while (response.links && response.links.next) {
-            response = await this.get(response.links.next, headers, ReadTokenScopes);
-            results = results.concat(response.data);
-        }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(`project/v1/hubs/${encodeURIComponent(hubId)}/projects`, headers, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -394,7 +419,7 @@ export class BIM360Client extends ForgeClient {
     async getProjectDetails(hubId: string, projectId: string): Promise<IProject> {
         const headers = { 'Content-Type': 'application/vnd.api+json' };
         const response = await this.get(`project/v1/hubs/${encodeURIComponent(hubId)}/projects/${encodeURIComponent(projectId)}`, headers, ReadTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id })
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -406,14 +431,8 @@ export class BIM360Client extends ForgeClient {
      * @returns {Promise<IFolder[]>} List of folder records.
      */
     async listTopFolders(hubId: string, projectId: string): Promise<IFolder[]> {
-        const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`project/v1/hubs/${encodeURIComponent(hubId)}/projects/${encodeURIComponent(projectId)}/topFolders`, {}, ReadTokenScopes);
-        let results = response.data;
-        while (response.links && response.links.next) {
-            response = await this.get(response.links.next, headers, ReadTokenScopes);
-            results = results.concat(response.data);
-        }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(`project/v1/hubs/${encodeURIComponent(hubId)}/projects/${encodeURIComponent(projectId)}/topFolders`, {}, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     // #endregion
@@ -429,14 +448,8 @@ export class BIM360Client extends ForgeClient {
      * @returns {Promise<IItem[]>} List of folder contents.
      */
     async listContents(projectId: string, folderId: string): Promise<IItem[]> {
-        const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`data/v1/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/contents`, {}, ReadTokenScopes);
-        let results = response.data;
-        while (response.links && response.links.next) {
-            response = await this.get(response.links.next, headers, ReadTokenScopes);
-            results = results.concat(response.data);
-        }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id, type: result.type }));
+        const results = await this._collectLinkedPages(`data/v1/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/contents`, {}, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result, ['id', 'type']));
     }
 
     // #endregion
@@ -452,8 +465,8 @@ export class BIM360Client extends ForgeClient {
      * @returns {Promise<IItemDetails>} Item details.
      */
     async getItemDetails(projectId: string, itemId: string): Promise<IItemDetails> {
-        let response = await this.get(`data/v1/projects/${encodeURIComponent(projectId)}/items/${encodeURIComponent(itemId)}`, {}, ReadTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id, type: response.data.type })
+        const response = await this.get(`data/v1/projects/${encodeURIComponent(projectId)}/items/${encodeURIComponent(itemId)}`, {}, ReadTokenScopes);
+        return this._flattenResource(response.data, ['id', 'type']);
     }
 
     /**
@@ -465,14 +478,8 @@ export class BIM360Client extends ForgeClient {
      * @returns {Promise<IVersion[]>} List of item versions.
      */
     async listVersions(projectId: string, itemId: string): Promise<IVersion[]> {
-        const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`data/v1/projects/${encodeURIComponent(projectId)}/items/${encodeURIComponent(itemId)}/versions`, {}, ReadTokenScopes);
-        let results = response.data;
-        while (response.links && response.links.next) {
-            response = await this.get(response.links.next, headers, ReadTokenScopes);
-            results = results.concat(response.data);
-        }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id, type: result.type }));
+        const results = await this._collectLinkedPages(`data/v1/projects/${encodeURIComponent(projectId)}/items/${encodeURIComponent(itemId)}/versions`, {}, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result, ['id', 'type']));
     }
 
     /**
@@ -577,15 +584,12 @@ export class BIM360Client extends ForgeClient {
                 url += '&filter[ng_issue_subtype_id]=' + filter.ng_issue_subtype_id;
             }
         }
-        let response = await this.get(url, headers, ReadTokenScopes);
-        let results = response.data;
-        if (!page) {
-            while (response.links && response.links.next) {
-                response = await this.get(response.links.next, headers, ReadTokenScopes);
-                results = results.concat(response.data);
-            }
+        if (page) {
+            const response = await this.get(url, headers, ReadTokenScopes);
+            return response.data.map((result: any) => this._flattenResource(result));
         }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(url, headers, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -601,7 +605,7 @@ export class BIM360Client extends ForgeClient {
         // TODO: support 'include', and 'fields' params
         const headers = { 'Content-Type': 'application/vnd.api+json' };
         const response = await this.get(`issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}`, headers, ReadTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id });
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -623,7 +627,7 @@ export class BIM360Client extends ForgeClient {
             }
         };
         const response = await this.post(`issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues`, params, headers, WriteTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id });
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -646,7 +650,7 @@ export class BIM360Client extends ForgeClient {
             }
         };
         const response = await this.patch(`issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}`, params, headers, WriteTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id });
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -665,15 +669,12 @@ export class BIM360Client extends ForgeClient {
         const url = page
             ? `issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}/comments?page[limit]=${page.limit}&page[offset]=${page.offset}`
             : `issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}/comments?page[limit]=${PageSize}`;
-        let response = await this.get(url, headers, ReadTokenScopes);
-        let results = response.data;
-        if (!page) {
-            while (response.links && response.links.next) {
-                response = await this.get(response.links.next, headers, ReadTokenScopes);
-                results = results.concat(response.data);
-            }
+        if (page) {
+            const response = await this.get(url, headers, ReadTokenScopes);
+            return response.data.map((result: any) => this._flattenResource(result));
         }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(url, headers, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -697,7 +698,7 @@ export class BIM360Client extends ForgeClient {
             }
         };
         const response = await this.post(`issues/v1/containers/${encodeURIComponent(containerId)}/comments`, params, headers, WriteTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id });
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -716,15 +717,12 @@ export class BIM360Client extends ForgeClient {
         const url = page
             ? `issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}/attachments?page[limit]=${page.limit}&page[offset]=${page.offset}`
             : `issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues/${encodeURIComponent(issueId)}/attachments?page[limit]=${PageSize}`;
-        let response = await this.get(url, headers, ReadTokenScopes);
-        let results = response.data;
-        if (!page) {
-            while (response.links && response.links.next) {
-                response = await this.get(response.links.next, headers, ReadTokenScopes);
-                results = results.concat(response.data);
-            }
+        if (page) {
+            const response = await this.get(url, headers, ReadTokenScopes);
+            return response.data.map((result: any) => this._flattenResource(result));
         }
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const results = await this._collectLinkedPages(url, headers, ReadTokenScopes);
+        return results.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -744,7 +742,7 @@ export class BIM360Client extends ForgeClient {
             }
         };
         const response = await this.post(`issues/v1/containers/${encodeURIComponent(containerId)}/attachments`, params, headers, WriteTokenScopes);
-        return Object.assign(response.data.attributes, { id: response.data.id });
+        return this._flattenResource(response.data);
     }
 
     /**
@@ -761,9 +759,8 @@ export class BIM360Client extends ForgeClient {
         const url = page
             ? `issues/v1/containers/${encodeURIComponent(containerId)}/root-causes?page[limit]=${page.limit}&page[offset]=${page.offset}`
             : `issues/v1/containers/${encodeURIComponent(containerId)}/root-causes?page[limit]=${PageSize}`;
-        let response = await this.get(url, headers, ReadTokenScopes);
-        let results = response.data;
-        return results.map((result: any) => Object.assign(result.attributes, { id: result.id }));
+        const response = await this.get(url, headers, ReadTokenScopes);
+        return response.data.map((result: any) => this._flattenResource(result));
     }
 
     /**
@@ -776,37 +773,20 @@ export class BIM360Client extends ForgeClient {
     async listIssueTypes(containerId: string, includeSubtypes?: boolean): Promise<IIssueType[]> {
         // TODO: support 'filter', 'include', or 'fields' params
         const headers = { 'Content-Type': 'application/vnd.api+json' };
-        let response = await this.get(`issues/v1/containers/${encodeURIComponent(containerId)}/ng-issue-types?limit=${PageSize}${includeSubtypes ? '&include=subtypes' : ''}`, headers, ReadTokenScopes);
-        let results = response.results;
-        while (response.pagination && response.pagination.offset + response.pagination.limit < response.pagination.totalResults) {
-            response = await this.get(`issues/v1/containers/${encodeURIComponent(containerId)}/ng-issue-types?offset=${response.pagination.offset + response.pagination.limit}&limit=${PageSize}${includeSubtypes ? '&include=subtypes' : ''}`, headers, ReadTokenScopes);
-            results = results.concat(response.results);
-        }
-        return results;
+        const url = `issues/v1/containers/${encodeURIComponent(containerId)}/ng-issue-types?limit=${PageSize}${includeSubtypes ? '&include=subtypes' : ''}`;
+        return this._collectOffsetPages(url, headers, ReadTokenScopes);
     }
 
     async listIssueAttributeDefinitions(containerId: string): Promise<any[]> {
         // TODO: support 'filter', 'include', or 'fields' params
-        const headers = {};
-        let response = await this.get(`issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-definitions?limit=${PageSize}`, headers, ReadTokenScopes);
-        let results = response.results;
-        while (response.pagination && response.pagination.offset + response.pagination.limit < response.pagination.totalResults) {
-            response = await this.get(`issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-definitions?offset=${response.pagination.offset + response.pagination.limit}&limit=${PageSize}`, headers, ReadTokenScopes);
-            results = results.concat(response.results);
-        }
-        return results;
+        const url = `issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-definitions?limit=${PageSize}`;
+        return this._collectOffsetPages(url, {}, ReadTokenScopes);
     }
 
     async listIssueAttributeMappings(containerId: string): Promise<any[]> {
         // TODO: support 'filter', 'include', or 'fields' params
-        const headers = {};
-        let response = await this.get(`issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-mappings?limit=${PageSize}`, headers, ReadTokenScopes);
-        let results = response.results;
-        while (response.pagination && response.pagination.offset + response.pagination.limit < response.pagination.totalResults) {
-            response = await this.get(`issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-mappings?offset=${response.pagination.offset + response.pagination.limit}&limit=${PageSize}`, headers, ReadTokenScopes);
-            results = results.concat(response.results);
-        }
-        return results;
+        const url = `issues/v2/containers/${encodeURIComponent(containerId)}/issue-attribute-mappings?limit=${PageSize}`;
+        return this._collectOffsetPages(url, {}, ReadTokenScopes);
     }
 
     // #endregion
@@ -891,20 +871,15 @@ export class BIM360Client extends ForgeClient {
      * @returns {Promise<ILocationNode[]>} Location nodes.
      */
     async listLocationNodes(containerId: string, page?: IPage): Promise<ILocationNode[]> {
-        const headers = {};
         const treeId = 'default';
         const url = page
             ? `bim360/locations/v2/containers/${encodeURIComponent(containerId)}/trees/${encodeURIComponent(treeId)}/nodes?offset=${page.offset}&limit=${page.limit}`
             : `bim360/locations/v2/containers/${encodeURIComponent(containerId)}/trees/${encodeURIComponent(treeId)}/nodes?limit=${PageSize}`;
-        let response = await this.get(url, headers, ReadTokenScopes);
-        let results = response.results;
-        if (!page) {
-            while (response.pagination && response.pagination.offset + response.pagination.limit < response.pagination.totalResults) {
-                response = await this.get(`bim360/locations/v2/containers/${encodeURIComponent(containerId)}/trees/${encodeURIComponent(treeId)}/nodes?offset=${response.pagination.offset + response.pagination.limit}&limit=${PageSize}`, headers, ReadTokenScopes);
-                results = results.concat(response.results);
-            }
+        if (page) {
+            const response = await this.get(url, {}, ReadTokenScopes);
+            return response.results;
         }
-        return results;
+        return this._collectOffsetPages(url, {}, ReadTokenScopes);
     }
 
     // #endregion
