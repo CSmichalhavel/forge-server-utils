@@ -99,6 +99,9 @@ export class AuthenticationClient {
                 const { data } = resp;
                 this._cached[key].expires_at = Date.now() + data.expires_in * 1000;
                 return data.access_token;
+            }).catch((err) => {
+                delete this._cached[key];
+                throw err;
             })
         };
         return cache.promise.then((token) => ({
