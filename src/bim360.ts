@@ -545,10 +545,10 @@ export class BIM360Client extends ForgeClient {
             : `issues/v1/containers/${encodeURIComponent(containerId)}/quality-issues?page[limit]=${PageSize}`;
         if (filter) {
             if (filter.owner) {
-                url += '&filter[owner]=' + filter.owner;
+                url += '&filter[owner]=' + encodeURIComponent(filter.owner);
             }
             if (filter.target_urn) {
-                url += '&filter[target_urn]=' + filter.target_urn;
+                url += '&filter[target_urn]=' + encodeURIComponent(filter.target_urn);
             }
             if (filter.due_date) {
                 url += '&filter[due_date]=' + (
@@ -568,13 +568,13 @@ export class BIM360Client extends ForgeClient {
                 );
             }
             if (filter.created_by) {
-                url += '&filter[created_by]=' + filter.created_by;
+                url += '&filter[created_by]=' + encodeURIComponent(filter.created_by);
             }
             if (filter.ng_issue_type_id) {
-                url += '&filter[ng_issue_type_id]=' + filter.ng_issue_type_id;
+                url += '&filter[ng_issue_type_id]=' + encodeURIComponent(filter.ng_issue_type_id);
             }
             if (filter.ng_issue_subtype_id) {
-                url += '&filter[ng_issue_subtype_id]=' + filter.ng_issue_subtype_id;
+                url += '&filter[ng_issue_subtype_id]=' + encodeURIComponent(filter.ng_issue_subtype_id);
             }
         }
         let response = await this.get(url, headers, ReadTokenScopes);
@@ -828,7 +828,7 @@ export class BIM360Client extends ForgeClient {
         if (filter) {
             url += `/search?limit=${PageSize}`;
             for (const key of Object.keys(filter)) {
-                url += `&${key}=${(filter as any)[key]}`;
+                url += `&${encodeURIComponent(key)}=${encodeURIComponent((filter as any)[key])}`;
             }
         } else {
             url += `?limit=${PageSize}`;

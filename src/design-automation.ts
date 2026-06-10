@@ -402,7 +402,7 @@ export class DesignAutomationClient extends ForgeClient {
         form.append('x-amz-server-side-encryption', uploadParameters['x-amz-server-side-encryption']);
         form.append('x-amz-security-token', uploadParameters['x-amz-security-token']);
         form.append('file', appBundleStream);
-        return new Promise(function(resolve, reject) {
+        return new Promise<void>(function(resolve, reject) {
             form.submit(appBundleUploadParams.uploadParameters.endpointURL, function(err, res) {
                 if (err) {
                     reject(err);
