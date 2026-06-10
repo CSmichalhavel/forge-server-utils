@@ -29,7 +29,10 @@
   "homepage": "https://github.com/petrbroz/forge-server-utils#readme",
   "devDependencies": {
     "@types/node": "^12.7.0",
+    "@types/sinon": "^21.0.1",
     "mocha": "^5.2.0",
+    "nock": "13",
+    "sinon": "^22.0.0",
     "typedoc": "^0.16.9",
     "typescript": "^3.7.5",
     "webpack": "^4.39.0",
