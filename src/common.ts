@@ -90,10 +90,12 @@ export abstract class ForgeClient {
         return this.axios.request(config);
     }
 
-    // Helper method for GET requests,
-    // returning parsed response body or throwing an excetion in case of an issue
-    protected async get(endpoint: string, headers: { [name: string]: string } = {}, scopes: string[], repeatOn202: boolean = false): Promise<any> {
+    // Shared GET helper with configurable response type and optional 202-retry logic
+    private async _get(endpoint: string, headers: { [name: string]: string }, scopes: string[], repeatOn202: boolean, responseType?: 'arraybuffer' | 'stream'): Promise<any> {
         const config: AxiosRequestConfig = { headers };
+        if (responseType) {
+            config.responseType = responseType;
+        }
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
@@ -103,57 +105,36 @@ export abstract class ForgeClient {
         return resp.data;
     }
 
-    // Helper method for GET requests returning binary data,
-    // throwing an excetion in case of an issue
+    protected async get(endpoint: string, headers: { [name: string]: string } = {}, scopes: string[], repeatOn202: boolean = false): Promise<any> {
+        return this._get(endpoint, headers, scopes, repeatOn202);
+    }
+
     protected async getBuffer(endpoint: string, headers: { [name: string]: string } = {}, scopes: string[], repeatOn202: boolean = false): Promise<any> {
-        const config: AxiosRequestConfig = { headers, responseType: 'arraybuffer' };
-        await this.setAuthorization(config, scopes);
-        let resp = await this.axios.get(endpoint, config);
-        while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
-            resp = await this.axios.get(endpoint, config);
-        }
-        return resp.data;
+        return this._get(endpoint, headers, scopes, repeatOn202, 'arraybuffer');
     }
 
-    // Helper method for GET requests returning stream data,
-    // throwing an excetion in case of an issue
     protected async getStream(endpoint: string, headers: { [name: string]: string } = {}, scopes: string[], repeatOn202: boolean = false): Promise<any> {
-        const config: AxiosRequestConfig = { headers, responseType: 'stream' };
+        return this._get(endpoint, headers, scopes, repeatOn202, 'stream');
+    }
+
+    // Shared write helper for POST/PUT/PATCH requests
+    private async _write(method: 'post' | 'put' | 'patch', endpoint: string, data: any, headers: { [name: string]: string }, scopes: string[]): Promise<any> {
+        const config: AxiosRequestConfig = { headers, maxContentLength: MaxContentLength };
         await this.setAuthorization(config, scopes);
-        let resp = await this.axios.get(endpoint, config);
-        while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
-            resp = await this.axios.get(endpoint, config);
-        }
+        const resp = await this.axios[method](endpoint, data, config);
         return resp.data;
     }
 
-    // Helper method for POST requests,
-    // returning parsed response body of throwing an excetion in case of an issue
     protected async post(endpoint: string, data: any, headers: { [name: string]: string } = {}, scopes: string[]): Promise<any> {
-        const config: AxiosRequestConfig = { headers, maxContentLength: MaxContentLength };
-        await this.setAuthorization(config, scopes);
-        const resp = await this.axios.post(endpoint, data, config);
-        return resp.data;
+        return this._write('post', endpoint, data, headers, scopes);
     }
 
-    // Helper method for PUT requests,
-    // returning parsed response body of throwing an excetion in case of an issue
     protected async put(endpoint: string, data: any, headers: { [name: string]: string } = {}, scopes: string[]): Promise<any> {
-        const config: AxiosRequestConfig = { headers, maxContentLength: MaxContentLength };
-        await this.setAuthorization(config, scopes);
-        const resp = await this.axios.put(endpoint, data, config);
-        return resp.data;
+        return this._write('put', endpoint, data, headers, scopes);
     }
 
-    // Helper method for PATCH requests,
-    // returning parsed response body of throwing an excetion in case of an issue
     protected async patch(endpoint: string, data: any, headers: { [name: string]: string } = {}, scopes: string[]): Promise<any> {
-        const config: AxiosRequestConfig = { headers, maxContentLength: MaxContentLength };
-        await this.setAuthorization(config, scopes);
-        const resp = await this.axios.patch(endpoint, data, config);
-        return resp.data;
+        return this._write('patch', endpoint, data, headers, scopes);
     }
 
     // Helper method for DELETE requests,

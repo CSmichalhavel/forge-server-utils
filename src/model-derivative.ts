@@ -170,6 +170,10 @@ export class ModelDerivativeClient extends ForgeClient {
         super(RootPath, auth, host, region);
     }
 
+    private regionPath(path: string): string {
+        return this.region === Region.EMEA ? `regions/eu/${path}` : path;
+    }
+
     /**
      * Gets a list of supported translation formats
      * ({@link https://forge.autodesk.com/en/docs/model-derivative/v2/reference/http/formats-GET|docs}).
@@ -228,7 +232,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getManifest(urn: string): Promise<IDerivativeManifest> {
-        return this.get(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/manifest` : `designdata/${urn}/manifest`, {}, ReadTokenScopes, true);
+        return this.get(this.regionPath(`designdata/${urn}/manifest`), {}, ReadTokenScopes, true);
     }
 
     /**
@@ -239,7 +243,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights, or incorrect scopes.
      */
     async deleteManifest(urn: string) {
-        return this.delete(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/manifest` : `designdata/${urn}/manifest`, {}, WriteTokenScopes);
+        return this.delete(this.regionPath(`designdata/${urn}/manifest`), {}, WriteTokenScopes);
     }
 
     /**
@@ -252,7 +256,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights, or incorrect scopes.
      */
     async getDerivative(modelUrn: string, derivativeUrn: string): Promise<ArrayBuffer> {
-        return this.getBuffer(this.region === Region.EMEA ? `regions/eu/designdata/${modelUrn}/manifest/${derivativeUrn}` : `designdata/${modelUrn}/manifest/${derivativeUrn}`, {}, ReadTokenScopes);
+        return this.getBuffer(this.regionPath(`designdata/${modelUrn}/manifest/${derivativeUrn}`), {}, ReadTokenScopes);
     }
 
     /**
@@ -265,7 +269,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights, or incorrect scopes.
      */
     async getDerivativeStream(modelUrn: string, derivativeUrn: string): Promise<ReadableStream> {
-        return this.getStream(this.region === Region.EMEA ? `regions/eu/designdata/${modelUrn}/manifest/${derivativeUrn}` : `designdata/${modelUrn}/manifest/${derivativeUrn}`, {}, ReadTokenScopes);
+        return this.getStream(this.regionPath(`designdata/${modelUrn}/manifest/${derivativeUrn}`), {}, ReadTokenScopes);
     }
 
     /**
@@ -277,7 +281,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getMetadata(urn: string): Promise<IDerivativeMetadata> {
-        return this.get(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/metadata` : `designdata/${urn}/metadata`, {}, ReadTokenScopes, true);
+        return this.get(this.regionPath(`designdata/${urn}/metadata`), {}, ReadTokenScopes, true);
     }
 
     /**
@@ -289,7 +293,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getMetadataStream(urn: string): Promise<ReadableStream> {
-        return this.getStream(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/metadata` : `designdata/${urn}/metadata`, {}, ReadTokenScopes, true);
+        return this.getStream(this.regionPath(`designdata/${urn}/metadata`), {}, ReadTokenScopes, true);
     }
 
     /**
@@ -303,7 +307,11 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getViewableTree(urn: string, guid: string, force?: boolean): Promise<IDerivativeTree> {
-        return this.get(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/metadata/${guid}${force ? '?forceget=true' : ''}` : `designdata/${urn}/metadata/${guid}${force ? '?forceget=true' : ''}`, {}, ReadTokenScopes, true);
+        let url = this.regionPath(`designdata/${urn}/metadata/${guid}`);
+        if (force) {
+            url += '?forceget=true';
+        }
+        return this.get(url, {}, ReadTokenScopes, true);
     }
 
     /**
@@ -317,9 +325,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getViewableTreeStream(urn: string, guid: string, force?: boolean): Promise<ReadableStream> {
-        let url = this.region === Region.EMEA
-            ? `regions/eu/designdata/${urn}/metadata/${guid}`
-            : `designdata/${urn}/metadata/${guid}`;
+        let url = this.regionPath(`designdata/${urn}/metadata/${guid}`);
         if (force) {
             url += '?forceget=true';
         }
@@ -337,7 +343,11 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getViewableProperties(urn: string, guid: string, force?: boolean): Promise<IDerivativeProps> {
-        return this.get(this.region === Region.EMEA ? `regions/eu/designdata/${urn}/metadata/${guid}/properties${force ? '?forceget=true' : ''}` : `designdata/${urn}/metadata/${guid}/properties${force ? '?forceget=true' : ''}`, {}, ReadTokenScopes, true);
+        let url = this.regionPath(`designdata/${urn}/metadata/${guid}/properties`);
+        if (force) {
+            url += '?forceget=true';
+        }
+        return this.get(url, {}, ReadTokenScopes, true);
     }
 
     /**
@@ -351,9 +361,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights.
      */
     async getViewablePropertiesStream(urn: string, guid: string, force?: boolean): Promise<ReadableStream> {
-        let url = this.region === Region.EMEA
-            ? `regions/eu/designdata/${urn}/metadata/${guid}/properties`
-            : `designdata/${urn}/metadata/${guid}/properties`
+        let url = this.regionPath(`designdata/${urn}/metadata/${guid}/properties`);
         if (force) {
             url += '?forceget=true';
         }
@@ -370,8 +378,7 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights, or incorrect scopes.
      */
     async getThumbnail(urn: string, size: ThumbnailSize = ThumbnailSize.Medium): Promise<ArrayBuffer> {
-        const endpoint = this.region === Region.EMEA ? `regions/eu/designdata/${urn}/thumbnail` : `designdata/${urn}/thumbnail`;
-        return this.getBuffer(endpoint + '?width=' + size, {}, ReadTokenScopes);
+        return this.getBuffer(this.regionPath(`designdata/${urn}/thumbnail`) + '?width=' + size, {}, ReadTokenScopes);
     }
 
     /**
@@ -384,7 +391,6 @@ export class ModelDerivativeClient extends ForgeClient {
      * @throws Error when the request fails, for example, due to insufficient rights, or incorrect scopes.
      */
     async getThumbnailStream(urn: string, size: ThumbnailSize = ThumbnailSize.Medium): Promise<ReadableStream> {
-        const endpoint = this.region === Region.EMEA ? `regions/eu/designdata/${urn}/thumbnail` : `designdata/${urn}/thumbnail`;
-        return this.getStream(endpoint + '?width=' + size, {}, ReadTokenScopes);
+        return this.getStream(this.regionPath(`designdata/${urn}/thumbnail`) + '?width=' + size, {}, ReadTokenScopes);
     }
 }
