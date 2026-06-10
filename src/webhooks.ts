@@ -249,7 +249,7 @@ export class WebhooksClient extends ForgeClient {
             const next = new URL(response.links.next);
             const pageState = next.searchParams.get('pageState') || '';
             response = await this.get(`${endpoint}${endpoint.indexOf('?') === -1 ? '?' : '&'}pageState=${pageState}`, {}, ReadTokenScopes);
-            results = results.concat(response.items);
+            results = results.concat(response.data);
         }
         return results;
     }
@@ -337,6 +337,9 @@ export class WebhooksClient extends ForgeClient {
             return response.data.hooks as IWebhook[];
         } else {
             const location = response.headers['location'] || response.headers['Location'];
+            if (!location) {
+                throw new Error('Cannot determine webhook ID: response is missing the Location header.');
+            }
             const tokens = location.split('/');
             return tokens[tokens.length - 1];
         }

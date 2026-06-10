@@ -97,7 +97,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
@@ -110,7 +110,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
@@ -123,7 +123,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
