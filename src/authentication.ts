@@ -1,4 +1,3 @@
-import * as querystring from 'querystring';
 import axios from 'axios';
 
 const RootPath = `authentication/v1`;
@@ -60,7 +59,9 @@ export class AuthenticationClient {
 
     // Helper method for POST requests with urlencoded params
     protected async post(endpoint: string, params: any) {
-        return axios.post(this.host + '/' + RootPath + '/' + endpoint, querystring.stringify(params));
+        return axios.post(this.host + '/' + RootPath + '/' + endpoint, new URLSearchParams(params).toString(), {
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        });
     }
 
     /**
@@ -114,7 +115,7 @@ export class AuthenticationClient {
      * @returns {string} Autodesk login URL.
      */
     getAuthorizeRedirect(scopes: string[], redirectUri: string): string {
-        return `${this.host}/${RootPath}/authorize?response_type=code&client_id=${this.client_id}&redirect_uri=${redirectUri}&scope=${scopes.join(' ')}`;
+        return `${this.host}/${RootPath}/authorize?response_type=code&client_id=${encodeURIComponent(this.client_id)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes.join(' '))}`;
     }
 
     /**

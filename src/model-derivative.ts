@@ -1,5 +1,4 @@
 import { ForgeClient, IAuthOptions, Region } from './common';
-import { isNullOrUndefined } from 'util';
 
 const RootPath = 'modelderivative/v2';
 const ReadTokenScopes = ['data:read'];
@@ -118,9 +117,9 @@ export class ManifestHelper {
     search(query: { guid?: string; type?: string; role?: string; }): DerivativeChild[] {
         let matches: DerivativeChild[] = [];
         this.traverse((child: DerivativeChild) => {
-            if ((isNullOrUndefined(query.guid) || child.guid === query.guid)
-                && (isNullOrUndefined(query.type) || child.type === query.type)
-                && (isNullOrUndefined(query.role) || child.role === query.role)) {
+            if ((query.guid == null || child.guid === query.guid)
+                && (query.type == null || child.type === query.type)
+                && (query.role == null || child.role === query.role)) {
                 matches.push(child);
             }
             return true;

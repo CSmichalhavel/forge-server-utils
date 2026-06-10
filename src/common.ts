@@ -3,7 +3,7 @@ import axios, { AxiosRequestConfig, AxiosInstance } from 'axios';
 import { AuthenticationClient } from './authentication';
 
 const RetryDelay = 5000; // Delay (in milliseconds) before retrying after a "202 Accepted" response
-const MaxContentLength = Infinity;
+const MaxContentLength = 500 * 1024 * 1024; // 500 MB
 function sleep(ms: number) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); }
 
 export const DefaultHost = 'https://developer.api.autodesk.com';
@@ -97,7 +97,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
@@ -110,7 +110,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
@@ -123,7 +123,7 @@ export abstract class ForgeClient {
         await this.setAuthorization(config, scopes);
         let resp = await this.axios.get(endpoint, config);
         while (resp.status === 202 && repeatOn202) {
-            sleep(RetryDelay);
+            await sleep(RetryDelay);
             resp = await this.axios.get(endpoint, config);
         }
         return resp.data;
